@@ -1,0 +1,9 @@
+Mon Dec  7 02:53:04 UTC 2026
+/slep-gateway | User: 101 | Privileged: false | CapDrop: []
+/slep-api-usuarios | User: www-data | Privileged: false | CapDrop: []
+/slep-api-inventario | User: www-data | Privileged: false | CapDrop: []
+/slep-api-flujos | User: www-data | Privileged: false | CapDrop: []
+/slep-database | User:  | Privileged: false | CapDrop: []
+/slep-frontend | User: 101 | Privileged: false | CapDrop: []
+/slep-monitoring | User:  | Privileged: false | CapDrop: []
+/slep-ollama | User:  | Privileged: false | CapDrop: []
