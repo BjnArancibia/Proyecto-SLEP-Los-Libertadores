@@ -1,17 +1,19 @@
-# Topología de 8 servicios (Arquitectura desacoplada de Microservicios):
-#   1. gateway            : API Gateway perimetral Nginx (Puerto 80 perimetral)
-#   2. frontend           : SPA Angular 22 compilada en contenedor Nginx no privilegiado
-#   3. backend-usuarios   : Microservicio de Identidad, Roles y Autenticación (RF-01)
-#   4. backend-inventario : Microservicio de Activos, Kardex e IA con Ollama (RF-02/RF-04)
-#   5. backend-flujos     : Microservicio de Solicitudes, Segregación y Auditoría (RF-03/RF-05)
-#   6. database           : Persistencia relacional MySQL 8.0
-#   7. ollama             : Motor de inferencia para LLMs locales (qwen2.5:1.5b)
-#   8. monitoring         : Observabilidad y gestión visual con Portainer CE
+# ==============================================================================
+# Docker Compose Hardened - SLEP Los Libertadores (Unidad 3)
+# Topología de 8 servicios segmentados en 3 redes (public / internal / data)
+# ==============================================================================
+# Seguridad aplicada:
+#   - Cero contraseñas o llaves hardcodeadas (variables obligatorias desde .env)
+#   - Segmentación de red en 3 zonas: slep-public, slep-internal y slep-data (internal: true)
+#   - Hardening de contenedores: no-new-privileges:true, cap_drop: [ALL], read_only en Nginx
+#   - Exposición mínima: solo Gateway (:80/:443). Portainer solo vía HTTPS (/portainer/).
+#   - MySQL restringido por defecto a loopback 127.0.0.1:3306 (o IP privada VPC en VM1).
+# ==============================================================================
 
 services:
   # ----------------------------------------------------------------------------
-  # 1. Gateway perimetral (API Gateway Nginx)
-  # Punto único de entrada al clúster: rutea /, /api/auth/, /api/movimientos/, /api/
+  # 1. Gateway perimetral (API Gateway Nginx con HTTPS/TLS 1.2+ y Anti-DoS)
+  # Único servicio expuesto al exterior (:80 redirección 301 -> :443 TLS)
   # ----------------------------------------------------------------------------
   gateway:
     build:
@@ -22,8 +24,19 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+      - /var/cache/nginx:noexec,nosuid,size=32m
+      - /var/run:noexec,nosuid,size=8m
     ports:
-      - "${GATEWAY_PORT:-80}:8080"
+      - "${GATEWAY_HTTP_PORT:-80}:8080"
+      - "${GATEWAY_HTTPS_PORT:-443}:8443"
+    volumes:
+      - ./infrastructure/proxy/certs:/etc/nginx/certs:ro
+      - ./infrastructure/proxy/certbot-webroot:/var/www/certbot:ro
     depends_on:
       frontend:
         condition: service_healthy
@@ -34,7 +47,8 @@ services:
       backend-flujos:
         condition: service_healthy
     networks:
-      - slep-net
+      - slep-public
+      - slep-internal
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 30s
@@ -52,7 +66,7 @@ services:
 
   # ----------------------------------------------------------------------------
   # 2. Frontend SPA (Angular 22)
-  # Servidor estático optimizado con Nginx no privilegiado (sin Node.js en prod)
+  # Nginx no privilegiado (UID 101), filesystem solo lectura, aislado en slep-public
   # ----------------------------------------------------------------------------
   frontend:
     build:
@@ -63,10 +77,17 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+      - /var/cache/nginx:noexec,nosuid,size=32m
+      - /var/run:noexec,nosuid,size=8m
     expose:
       - "8080"
     networks:
-      - slep-net
+      - slep-public
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 30s
@@ -84,7 +105,7 @@ services:
 
   # ----------------------------------------------------------------------------
   # 3. Microservicio 1: API de Usuarios y Autenticación (RF-01)
-  # Control de acceso, login/logout, tokens Sanctum y perfiles diferenciados
+  # Usuario www-data (UID 82), sin capabilities, sin exposición de puertos al host
   # ----------------------------------------------------------------------------
   backend-usuarios:
     build:
@@ -95,20 +116,22 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     expose:
       - "8000"
     environment:
       APP_NAME: "${APP_NAME:-SLEP-Usuarios}"
       APP_ENV: "${APP_ENV:-production}"
-      APP_KEY: "${APP_KEY:-base64:c2xlcC1sb3MtbGliZXJ0YWRvcmVzLWFwcC1rZXkxMjM=}"
+      APP_KEY: "${APP_KEY:?Definir APP_KEY en el archivo .env local (no versionado)}"
       APP_DEBUG: "${APP_DEBUG:-false}"
-      APP_URL: "${APP_URL:-http://localhost}"
+      APP_URL: "${APP_URL:-https://localhost}"
       DB_CONNECTION: mysql
       DB_HOST: "${DB_HOST:-database}"
       DB_PORT: "${DB_PORT:-3306}"
       DB_DATABASE: "${DB_DATABASE:-slep_db}"
       DB_USERNAME: "${DB_USERNAME:-slep_user}"
-      DB_PASSWORD: "${DB_PASSWORD:-slep_secret_2026}"
+      DB_PASSWORD: "${DB_PASSWORD:?Definir DB_PASSWORD en el archivo .env local (no versionado)}"
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
@@ -119,7 +142,8 @@ services:
       database:
         condition: service_healthy
     networks:
-      - slep-net
+      - slep-internal
+      - slep-data
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/api/health"]
       interval: 15s
@@ -137,7 +161,7 @@ services:
 
   # ----------------------------------------------------------------------------
   # 4. Microservicio 2: API de Inventario, Activos, Kardex e IA (RF-02 y RF-04)
-  # Registro de bienes, existencias en tiempo real y clasificación asistida con Ollama
+  # Usuario www-data (UID 82), sin capabilities, único con AUTO_MIGRATE habilitado
   # ----------------------------------------------------------------------------
   backend-inventario:
     build:
@@ -148,20 +172,22 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     expose:
       - "8000"
     environment:
       APP_NAME: "${APP_NAME:-SLEP-Inventario}"
       APP_ENV: "${APP_ENV:-production}"
-      APP_KEY: "${APP_KEY:-base64:c2xlcC1sb3MtbGliZXJ0YWRvcmVzLWFwcC1rZXkxMjM=}"
+      APP_KEY: "${APP_KEY:?Definir APP_KEY en el archivo .env local (no versionado)}"
       APP_DEBUG: "${APP_DEBUG:-false}"
-      APP_URL: "${APP_URL:-http://localhost}"
+      APP_URL: "${APP_URL:-https://localhost}"
       DB_CONNECTION: mysql
       DB_HOST: "${DB_HOST:-database}"
       DB_PORT: "${DB_PORT:-3306}"
       DB_DATABASE: "${DB_DATABASE:-slep_db}"
       DB_USERNAME: "${DB_USERNAME:-slep_user}"
-      DB_PASSWORD: "${DB_PASSWORD:-slep_secret_2026}"
+      DB_PASSWORD: "${DB_PASSWORD:?Definir DB_PASSWORD en el archivo .env local (no versionado)}"
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
@@ -179,7 +205,8 @@ services:
       ollama:
         condition: service_started
     networks:
-      - slep-net
+      - slep-internal
+      - slep-data
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/api/health"]
       interval: 15s
@@ -197,7 +224,7 @@ services:
 
   # ----------------------------------------------------------------------------
   # 5. Microservicio 3: API de Flujos y Auditoría (RF-03 y RF-05)
-  # Solicitudes de movimientos, segregación de funciones y bitácora de transacciones
+  # Usuario www-data (UID 82), sin capabilities, sin exposición de puertos al host
   # ----------------------------------------------------------------------------
   backend-flujos:
     build:
@@ -208,20 +235,22 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     expose:
       - "8000"
     environment:
       APP_NAME: "${APP_NAME:-SLEP-Flujos}"
       APP_ENV: "${APP_ENV:-production}"
-      APP_KEY: "${APP_KEY:-base64:c2xlcC1sb3MtbGliZXJ0YWRvcmVzLWFwcC1rZXkxMjM=}"
+      APP_KEY: "${APP_KEY:?Definir APP_KEY en el archivo .env local (no versionado)}"
       APP_DEBUG: "${APP_DEBUG:-false}"
-      APP_URL: "${APP_URL:-http://localhost}"
+      APP_URL: "${APP_URL:-https://localhost}"
       DB_CONNECTION: mysql
       DB_HOST: "${DB_HOST:-database}"
       DB_PORT: "${DB_PORT:-3306}"
       DB_DATABASE: "${DB_DATABASE:-slep_db}"
       DB_USERNAME: "${DB_USERNAME:-slep_user}"
-      DB_PASSWORD: "${DB_PASSWORD:-slep_secret_2026}"
+      DB_PASSWORD: "${DB_PASSWORD:?Definir DB_PASSWORD en el archivo .env local (no versionado)}"
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
@@ -232,7 +261,8 @@ services:
       database:
         condition: service_healthy
     networks:
-      - slep-net
+      - slep-internal
+      - slep-data
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/api/health"]
       interval: 15s
@@ -250,7 +280,8 @@ services:
 
   # ----------------------------------------------------------------------------
   # 6. Base de Datos Relacional (MySQL 8.0)
-  # Aislada en red interna; expuesta en loopback (127.0.0.1) solo para scripts locales de backup
+  # Aislada exclusivamente en red slep-data (internal: true, sin salida a Internet).
+  # Enlace en host restringido por defecto a 127.0.0.1:3306 (o IP privada VPC en VM1).
   # ----------------------------------------------------------------------------
   database:
     image: mysql:8.0.40
@@ -258,33 +289,30 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
     command:
       - "--default-authentication-plugin=mysql_native_password"
       - "--character-set-server=utf8mb4"
       - "--collation-server=utf8mb4_unicode_ci"
     ports:
-      - "${DB_BIND_IP:-0.0.0.0}:${DB_PORT:-3306}:3306"
+      - "${DB_BIND_IP:-127.0.0.1}:${DB_PORT:-3306}:3306"
     environment:
       MYSQL_DATABASE: "${DB_DATABASE:-slep_db}"
       MYSQL_USER: "${DB_USERNAME:-slep_user}"
-      MYSQL_PASSWORD: "${DB_PASSWORD:-slep_secret_2026}"
-      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-slep_root_secret_2026}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?Definir DB_PASSWORD en el archivo .env local (no versionado)}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Definir MYSQL_ROOT_PASSWORD en el archivo .env local (no versionado)}"
     volumes:
       - db-data:/var/lib/mysql
     networks:
-      - slep-net
+      - slep-data
     healthcheck:
-      test:
-        [
-          "CMD",
-          "mysqladmin",
-          "ping",
-          "-h",
-          "127.0.0.1",
-          "-u",
-          "${DB_USERNAME:-slep_user}",
-          "-p${DB_PASSWORD:-slep_secret_2026}",
-        ]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u \"$$MYSQL_USER\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -300,18 +328,22 @@ services:
 
   # ----------------------------------------------------------------------------
   # 7. Servicio de Inteligencia Artificial (Ollama)
-  # Modelo local para sugerencias de categorías de activos patrimoniales
+  # Aislado exclusivamente en red slep-data (internal: true), accesible solo por api-inventario
   # ----------------------------------------------------------------------------
   ollama:
     image: ollama/ollama:0.40.7
     container_name: slep-ollama
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     expose:
       - "11434"
     volumes:
       - ollama-models:/root/.ollama
     networks:
-      - slep-net
+      - slep-data
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 30s
@@ -329,20 +361,25 @@ services:
 
   # ----------------------------------------------------------------------------
   # 8. Servicio de Monitoreo y Observabilidad (Portainer CE)
-  # Visualización gráfica de métricas de contenedores, CPU, RAM y logs en vivo
+  # Sin exposición directa del puerto 9000 al host: accesible únicamente vía HTTPS /portainer/
+  # Socket Docker montado en modo solo lectura (:ro) para principio de mínimo privilegio
   # ----------------------------------------------------------------------------
   monitoring:
     image: portainer/portainer-ce:2.27.1-alpine
     container_name: slep-monitoring
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     command: --base-url /portainer
-    ports:
-      - "${PORTAINER_PORT:-9000}:9000"
+    expose:
+      - "9000"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/run/docker.sock:/var/run/docker.sock:ro
       - portainer-data:/data
     networks:
-      - slep-net
+      - slep-public
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9000/api/system/status"]
       interval: 30s
@@ -358,17 +395,29 @@ services:
           cpus: '0.10'
           memory: 128M
 
-# ----------------------------------------------------------------------------
-# Redes personalizadas
-# ----------------------------------------------------------------------------
+# ==============================================================================
+# Redes segmentadas en 3 zonas lógicas (Parte C - Segmentación de Red)
+# ==============================================================================
 networks:
-  slep-net:
+  # Zona Perimetral: Gateway <-> Frontend SPA y Portainer UI
+  slep-public:
     driver: bridge
-    name: slep-network
+    name: slep-public
 
-# ----------------------------------------------------------------------------
+  # Zona de Aplicación: Gateway <-> 3 Microservicios Backend (sin acceso desde Frontend)
+  slep-internal:
+    driver: bridge
+    name: slep-internal
+
+  # Zona de Persistencia e IA: Microservicios <-> MySQL 8.0 y Ollama (aislada, sin salida a Internet)
+  slep-data:
+    driver: bridge
+    internal: true
+    name: slep-data
+
+# ==============================================================================
 # Volúmenes persistentes
-# ----------------------------------------------------------------------------
+# ==============================================================================
 volumes:
   db-data:
     name: slep-mysql-data

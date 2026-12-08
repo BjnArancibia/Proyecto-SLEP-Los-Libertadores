@@ -1,33 +1,68 @@
 #!/usr/bin/env bash
-set -e
+# ==============================================================================
+# Restauración de Respaldo Cifrado (AES-256-CBC + PBKDF2) o Comprimido - Unidad 3
+# SLEP Los Libertadores - Sistema de Gestión Patrimonial e Inventario
+# ==============================================================================
+set -euo pipefail
 
-if [ -z "$1" ]; then
-    echo "Uso: $0 <archivo_backup.sql.gz o gs://bucket/archivo.sql.gz>"
+if [ -z "${1:-}" ]; then
+    echo "Uso: $0 <ruta_backup.sql.gz.enc | ruta_backup.sql.gz>"
     exit 1
 fi
 
 INPUT_FILE="$1"
-ENV_FILE="/var/www/slep-app/services/backend/api-inventario/.env"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+ENV_FILE="$PROJECT_DIR/.env"
 
-if [ -f "$ENV_FILE" ]; then
-    export $(grep -v '^#' "$ENV_FILE" | xargs)
+if [ ! -f "$INPUT_FILE" ]; then
+    echo "[ERROR] Archivo de respaldo no encontrado: $INPUT_FILE"
+    exit 1
 fi
 
-TMP_FILE="/tmp/restore_db_temp.sql.gz"
+if [ ! -f "$ENV_FILE" ]; then
+    echo "[ERROR] No se encontró $ENV_FILE."
+    exit 1
+fi
 
-if [[ "$INPUT_FILE" == gs://* ]]; then
-    echo "Descargando respaldo desde Google Cloud Storage..."
-    gcloud storage cp "$INPUT_FILE" "$TMP_FILE"
-    TARGET="$TMP_FILE"
+set -a
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+set +a
+
+# Verificar integridad SHA-256 si existe archivo de firma
+if [ -f "${INPUT_FILE}.sha256" ]; then
+    echo "[INFO] Verificando integridad SHA-256 del respaldo..."
+    sha256sum -c "${INPUT_FILE}.sha256"
+fi
+
+restore_stream() {
+    if command -v docker &>/dev/null && docker ps --format '{{.Names}}' | grep -q '^slep-database$'; then
+        docker exec -i -e MYSQL_PWD="$DB_PASSWORD" slep-database \
+            mysql -u "${DB_USERNAME:-slep_user}" "${DB_DATABASE:-slep_db}"
+    else
+        MYSQL_PWD="$DB_PASSWORD" mysql \
+            -h "${DB_HOST:-127.0.0.1}" \
+            -P "${DB_PORT:-3306}" \
+            -u "${DB_USERNAME:-slep_user}" \
+            "${DB_DATABASE:-slep_db}"
+    fi
+}
+
+if [[ "$INPUT_FILE" == *.enc ]]; then
+    if [ -z "${BACKUP_ENCRYPTION_PASSPHRASE:-}" ]; then
+        echo "[ERROR] BACKUP_ENCRYPTION_PASSPHRASE no está definida en $ENV_FILE."
+        exit 1
+    fi
+    echo "[INFO] Descifrando respaldo AES-256-CBC y restaurando en ${DB_DATABASE:-slep_db}..."
+    openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
+        -pass env:BACKUP_ENCRYPTION_PASSPHRASE \
+        -in "$INPUT_FILE" \
+        | gunzip -c \
+        | restore_stream
 else
-    TARGET="$INPUT_FILE"
+    echo "[INFO] Descomprimiendo respaldo y restaurando en ${DB_DATABASE:-slep_db}..."
+    gunzip -c "$INPUT_FILE" | restore_stream
 fi
 
-echo "Restaurando base de datos en Cloud SQL ($DB_HOST)..."
-gunzip -c "$TARGET" | mysql -h "$DB_HOST" -u "$DB_USERNAME" -p"$DB_PASSWORD" "$DB_DATABASE"
-
-if [ -f "$TMP_FILE" ]; then
-    rm -f "$TMP_FILE"
-fi
-
-echo "Base de datos restaurada exitosamente."
+echo "[OK] Base de datos restaurada exitosamente desde: $INPUT_FILE"

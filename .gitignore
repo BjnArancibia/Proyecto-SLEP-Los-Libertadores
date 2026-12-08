@@ -1,10 +1,23 @@
-# Archivos de entorno y secretos
+# Archivos de entorno y secretos (Prohibido subir credenciales a Git)
 .env
 .env.local
 .env.*.local
 .env.backup
 .env.production
 !.env.example
+
+# Certificados TLS, llaves privadas y respaldos cifrados (Prohibido en Git - Unidad 3)
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.pfx
+*.enc
+infrastructure/proxy/certs/*
+!infrastructure/proxy/certs/.gitkeep
+infrastructure/proxy/certbot-webroot/*
+!infrastructure/proxy/certbot-webroot/.gitkeep
 
 # Directorios de dependencias
 node_modules/
@@ -16,15 +29,15 @@ dist/
 /public/build
 /public/hot
 
-# Almacenamiento local y logs de Laravel
-services/backend/api-inventario/storage/logs/*.log
-services/backend/api-inventario/storage/framework/cache/data/*
-services/backend/api-inventario/storage/framework/sessions/*
-services/backend/api-inventario/storage/framework/views/*
-services/backend/api-inventario/bootstrap/cache/*.php
-services/backend/api-inventario/.env
-services/backend/api-inventario/.env.backup
-services/backend/api-inventario/storage/*.key
+# Almacenamiento local y logs de Laravel (3 microservicios)
+services/backend/*/storage/logs/*.log
+services/backend/*/storage/framework/cache/data/*
+services/backend/*/storage/framework/sessions/*
+services/backend/*/storage/framework/views/*
+services/backend/*/bootstrap/cache/*.php
+services/backend/*/.env
+services/backend/*/.env.backup
+services/backend/*/storage/*.key
 
 # Logs generales
 *.log
