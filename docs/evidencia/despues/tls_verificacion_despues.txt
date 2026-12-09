@@ -1,6 +1,6 @@
-]633;E;date -u;e52ef0ef-9267-4ab6-8b05-9ee2c0dc4dca]633;Cmar 08 dic 2026 23:16:00 UTC
+]633;E;date -u;e52ef0ef-9267-4ab6-8b05-9ee2c0dc4dca]633;Cmié 09 dic 2026 14:53:21 UTC
 === Rechazo TLS 1.1 ===
-40B7CA05D1770000:error:0A0000BF:SSL routines:tls_setup_handshake:no protocols available:../ssl/statem/statem_lib.c:104:
+40B791C8EC760000:error:0A0000BF:SSL routines:tls_setup_handshake:no protocols available:../ssl/statem/statem_lib.c:104:
 CONNECTED(00000003)
 ---
 no peer certificate available
@@ -18,6 +18,8 @@ No ALPN negotiated
 Early data was not sent
 Verify return code: 0 (ok)
 ---
-=== Negociacion TLS 1.2+ ===
+=== Validacion Cadena TLS 1.2+ ===
+subject=CN = slep-libertadores-u3.duckdns.org
+issuer=C = US, O = Let's Encrypt, CN = YE1
 New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
-Verify return code: 18 (self-signed certificate)
+Verify return code: 0 (ok)

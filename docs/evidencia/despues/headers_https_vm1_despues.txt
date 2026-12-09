@@ -1,18 +1,7 @@
-Tue Dec  8 22:46:22 UTC 2026
-=== 1. Verificación redirección HTTP (80 -> 443) ===
-HTTP/1.1 301 Moved Permanently
-Server: nginx
-Date: Tue, 08 Dec 2026 22:46:22 GMT
-Content-Type: text/html
-Content-Length: 162
-Connection: keep-alive
-Location: https://127.0.0.1/
-
-
-=== 2. Verificación HTTPS (443) + Cabeceras OWASP + Server Tokens ===
+Wed Dec  9 14:52:57 UTC 2026
 HTTP/2 200 
 server: nginx
-date: Tue, 08 Dec 2026 22:46:22 GMT
+date: Wed, 09 Dec 2026 14:52:57 GMT
 content-type: text/html
 content-length: 1213
 vary: Accept-Encoding
@@ -31,9 +20,7 @@ content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline'; 
 referrer-policy: strict-origin-when-cross-origin
 permissions-policy: geolocation=(), microphone=(), camera=()
 
-
-=== 3. Certificado TLS servido por slep-gateway ===
-subject=C = CL, ST = Region Metropolitana, L = Santiago, O = SLEP Los Libertadores, OU = TI-Patrimonio, CN = 98.92.60.180
-issuer=C = CL, ST = Region Metropolitana, L = Santiago, O = SLEP Los Libertadores, OU = TI-Patrimonio, CN = 98.92.60.180
-notBefore=Dec  8 22:43:45 2026 GMT
-notAfter=Mar  8 22:43:45 2027 GMT
+subject=CN = slep-libertadores-u3.duckdns.org
+issuer=C = US, O = Let's Encrypt, CN = YE1
+notBefore=Dec  9 13:44:39 2026 GMT
+notAfter=Mar  9 13:44:38 2027 GMT
