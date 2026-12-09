@@ -1,0 +1,23 @@
+]633;E;date -u;e52ef0ef-9267-4ab6-8b05-9ee2c0dc4dca]633;Cmar 08 dic 2026 23:16:00 UTC
+=== Rechazo TLS 1.1 ===
+40B7CA05D1770000:error:0A0000BF:SSL routines:tls_setup_handshake:no protocols available:../ssl/statem/statem_lib.c:104:
+CONNECTED(00000003)
+---
+no peer certificate available
+---
+No client certificate CA names sent
+---
+SSL handshake has read 0 bytes and written 7 bytes
+Verification: OK
+---
+New, (NONE), Cipher is (NONE)
+Secure Renegotiation IS NOT supported
+Compression: NONE
+Expansion: NONE
+No ALPN negotiated
+Early data was not sent
+Verify return code: 0 (ok)
+---
+=== Negociacion TLS 1.2+ ===
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Verify return code: 18 (self-signed certificate)

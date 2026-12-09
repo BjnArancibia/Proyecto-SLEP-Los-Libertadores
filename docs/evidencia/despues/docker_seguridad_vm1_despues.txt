@@ -1,0 +1,9 @@
+Tue Dec  8 22:46:22 UTC 2026
+/slep-gateway | User: 101 | Privileged: false | CapDrop: [ALL] | ReadOnly: true | SecOpt: [no-new-privileges:true] | Nets: slep-internal slep-public 
+/slep-api-usuarios | User: www-data | Privileged: false | CapDrop: [ALL] | ReadOnly: false | SecOpt: [no-new-privileges:true] | Nets: slep-data slep-internal 
+/slep-api-flujos | User: www-data | Privileged: false | CapDrop: [ALL] | ReadOnly: false | SecOpt: [no-new-privileges:true] | Nets: slep-data slep-internal 
+/slep-api-inventario | User: www-data | Privileged: false | CapDrop: [ALL] | ReadOnly: false | SecOpt: [no-new-privileges:true] | Nets: slep-data slep-internal 
+/slep-monitoring | User:  | Privileged: false | CapDrop: [ALL] | ReadOnly: false | SecOpt: [no-new-privileges:true] | Nets: slep-public 
+/slep-database | User:  | Privileged: false | CapDrop: [ALL] | ReadOnly: false | SecOpt: [no-new-privileges:true] | Nets: slep-data 
+/slep-frontend | User: 101 | Privileged: false | CapDrop: [ALL] | ReadOnly: true | SecOpt: [no-new-privileges:true] | Nets: slep-public 
+/slep-ollama | User:  | Privileged: false | CapDrop: [ALL] | ReadOnly: false | SecOpt: [no-new-privileges:true] | Nets: slep-data 

@@ -1,0 +1,9 @@
+Tue Dec  8 23:13:00 UTC 2026
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-12-08 23:13 UTC
+Nmap scan report for ip-10-0-60-240.ec2.internal (10.0.60.240)
+Host is up (0.00041s latency).
+Not shown: 999 filtered tcp ports (no-response)
+PORT   STATE SERVICE
+22/tcp open  ssh
+
+Nmap done: 1 IP address (1 host up) scanned in 8.15 seconds

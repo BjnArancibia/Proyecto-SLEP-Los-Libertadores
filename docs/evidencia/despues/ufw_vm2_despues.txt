@@ -1,0 +1,12 @@
+Tue Dec  8 23:08:38 UTC 2026
+Status: active
+Logging: on (medium)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    10.0.50.244                # SSH interno desde nodo par VPC
+80/tcp                     ALLOW IN    10.0.0.0/16                # HTTP interno VPC hacia Gateway replica
+443/tcp                    ALLOW IN    10.0.0.0/16                # HTTPS interno VPC hacia Gateway replica
+

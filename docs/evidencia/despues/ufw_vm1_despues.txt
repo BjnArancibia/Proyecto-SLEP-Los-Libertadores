@@ -1,0 +1,16 @@
+Tue Dec  8 22:46:21 UTC 2026
+Status: active
+Logging: on (medium)
+Default: deny (incoming), allow (outgoing), deny (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    181.163.210.1              # SSH administrativo restringido
+22/tcp                     ALLOW IN    10.0.60.240                # SSH interno desde nodo par VPC
+80/tcp                     ALLOW IN    Anywhere                   # HTTP Gateway (Redireccion 301 a HTTPS y ACME)
+443/tcp                    ALLOW IN    Anywhere                   # HTTPS/TLS Gateway Perimetral
+3306/tcp                   ALLOW IN    10.0.60.240                # MySQL centralizado solo desde VM2
+80/tcp (v6)                ALLOW IN    Anywhere (v6)              # HTTP Gateway (Redireccion 301 a HTTPS y ACME)
+443/tcp (v6)               ALLOW IN    Anywhere (v6)              # HTTPS/TLS Gateway Perimetral
+

@@ -1,0 +1,10 @@
+Tue Dec  8 22:46:21 UTC 2026
+NAMES                 IMAGE                                  PORTS
+slep-gateway          slep/gateway:1.0.0                     0.0.0.0:80->8080/tcp, [::]:80->8080/tcp, 0.0.0.0:443->8443/tcp, [::]:443->8443/tcp
+slep-api-usuarios     slep/backend-usuarios:1.0.0            8000/tcp
+slep-api-flujos       slep/backend-flujos:1.0.0              8000/tcp
+slep-api-inventario   slep/backend-inventario:1.0.0          8000/tcp
+slep-monitoring       portainer/portainer-ce:2.27.1-alpine   8000/tcp, 9000/tcp, 9443/tcp
+slep-database         mysql:8.0.40                           3306/tcp, 33060/tcp
+slep-frontend         slep/frontend:1.0.0                    8080/tcp
+slep-ollama           ollama/ollama:0.40.7                   11434/tcp

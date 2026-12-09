@@ -1,0 +1,39 @@
+Tue Dec  8 22:46:22 UTC 2026
+=== 1. Verificación redirección HTTP (80 -> 443) ===
+HTTP/1.1 301 Moved Permanently
+Server: nginx
+Date: Tue, 08 Dec 2026 22:46:22 GMT
+Content-Type: text/html
+Content-Length: 162
+Connection: keep-alive
+Location: https://127.0.0.1/
+
+
+=== 2. Verificación HTTPS (443) + Cabeceras OWASP + Server Tokens ===
+HTTP/2 200 
+server: nginx
+date: Tue, 08 Dec 2026 22:46:22 GMT
+content-type: text/html
+content-length: 1213
+vary: Accept-Encoding
+last-modified: Tue, 08 Dec 2026 22:44:37 GMT
+vary: Accept-Encoding
+etag: "6b188855-4bd"
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+x-xss-protection: 1; mode=block
+referrer-policy: strict-origin-when-cross-origin
+accept-ranges: bytes
+strict-transport-security: max-age=31536000; includeSubDomains
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob:; connect-src 'self' wss: https:; frame-ancestors 'self';
+referrer-policy: strict-origin-when-cross-origin
+permissions-policy: geolocation=(), microphone=(), camera=()
+
+
+=== 3. Certificado TLS servido por slep-gateway ===
+subject=C = CL, ST = Region Metropolitana, L = Santiago, O = SLEP Los Libertadores, OU = TI-Patrimonio, CN = 98.92.60.180
+issuer=C = CL, ST = Region Metropolitana, L = Santiago, O = SLEP Los Libertadores, OU = TI-Patrimonio, CN = 98.92.60.180
+notBefore=Dec  8 22:43:45 2026 GMT
+notAfter=Mar  8 22:43:45 2027 GMT
